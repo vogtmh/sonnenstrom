@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sonnenstrom – Fünf Kartenentwürfe</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --background: #fafafa; --card: #fff; --text: #212121;
+      --muted: #555; --line: #ddd; --accent: #00799e; --tint: #e4f3f9;
+      --soc-high: #267842; --soc-medium: #a34c00; --soc-low: #bf302c;
+      --pv-low: #6f6f6f; --pv-high: #ffdf00;
+      font: 14px/1.45 Roboto, system-ui, sans-serif;
+    }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --background: #111; --card: #1c1c1c; --text: #eee;
+      --muted: #bbb; --line: #383838; --accent: #66c7eb; --tint: #20343c;
+      --soc-high: #75ca8c; --soc-medium: #ffad60; --soc-low: #ff8380;
+      --pv-low: #aaa; --pv-high: #ffdf00;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--background); color: var(--text); }
+    main { max-width: 1240px; padding: 24px 20px 40px; margin: auto; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 22px; font-weight: 600; }
+    h2 { font-size: 16px; font-weight: 600; }
+    h3 { font-size: 14px; font-weight: 600; }
+    small, .muted { color: var(--muted); }
+    small { display: block; font-size: 12px; }
+    .top, .variant-head, .total-line, .row { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; }
+    .top { flex-wrap: wrap; margin-bottom: 24px; }
+    .controls { display: flex; gap: 6px; flex-wrap: wrap; }
+    button { color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font: inherit; cursor: pointer; }
+    button[aria-pressed="true"] { border-color: var(--accent); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .gallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 24px 16px; }
+    .gallery[data-view="focus"] { display: block; max-width: 400px; margin-inline: auto; }
+    .gallery[data-view="focus"] .variant-head { display: none; }
+    .variant { min-width: 0; }
+    .variant-head { align-items: baseline; margin-bottom: 6px; }
+    details { margin-bottom: 8px; font-size: 12px; color: var(--muted); }
+    summary, label { cursor: pointer; }
+    .options { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 5px 0; }
+    label { display: flex; align-items: center; gap: 4px; }
+    input { accent-color: var(--accent); }
+    section.preview, .split .group { background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+    .group { padding: 12px 14px; }
+    section.preview:not(.split) .group:not([hidden]) ~ .group { border-top: 1px solid var(--line); }
+    .group-title { margin-bottom: 6px; }
+    .total-line { flex-wrap: wrap; }
+    .value { font-weight: 600; font-variant-numeric: tabular-nums; }
+    .reading { margin-inline-start: auto; text-align: right; }
+    .row { min-height: 44px; padding: 5px 0; }
+    .row > :nth-child(2) { flex: 1; min-width: 0; }
+    .icon { display: inline-grid; place-items: center; flex: none; width: 24px; height: 24px; color: var(--muted); }
+    .icon svg { width: 20px; height: 20px; }
+    .active { color: var(--accent); }
+    [data-level="high"] { --reading-color: var(--soc-high); }
+    [data-level="medium"] { --reading-color: var(--soc-medium); }
+    [data-level="low"] { --reading-color: var(--soc-low); }
+    .icon[data-level], .total-line .value { color: var(--reading-color, var(--text)); }
+    .group[data-group="pv"] {
+      --reading-color: color-mix(in srgb, var(--pv-low), var(--pv-high) calc(var(--pv-ratio, 0) * 100%));
+    }
+    :root:not([data-theme="dark"]) [data-group="pv"] .value { color: var(--text); }
+    .battery-fill { fill: currentColor; stroke: none; }
+    .charging-bolt { fill: currentColor; stroke: none; animation: charging-bolt 2.8s ease-in-out infinite; }
+    .charging-bolt circle { fill: var(--card); }
+    .tiles .charging-bolt circle { fill: var(--tint); }
+    .icon.active .activity-drawing { animation: charging 2.8s ease-in-out infinite; }
+    @keyframes charging-bolt { 0%, 100% { opacity: 0; } 30%, 70% { opacity: 1; } }
+    @keyframes charging { 50% { opacity: .55; } }
+    :root[data-motion="paused"] :is(.charging-bolt, .icon.active .activity-drawing) { animation: none; }
+    @media (prefers-reduced-motion: reduce) {
+      :is(.charging-bolt, .icon.active .activity-drawing) { animation: none; }
+      #motion { display: none; }
+    }
+    .split { display: grid; gap: 8px; border: 0 !important; background: none !important; }
+    .split .total-line .value { font-size: 22px; }
+    .tiles .items { display: grid; gap: 6px; }
+    .tiles .row { padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+    .tiles .icon { width: 34px; height: 34px; border-radius: 50%; background: var(--background); }
+    .tiles .icon.active { background: var(--tint); }
+    .levels [data-group="batteries"] .icon { width: 34px; }
+    .levels [data-group="batteries"] .icon svg { width: 30px; height: 30px; }
+    .levels .total-line .value { font-size: 24px; line-height: 1.2; }
+    .levels .total-line .muted { font-size: 12px; }
+    .levels .row + .row { border-top: 1px solid var(--line); }
+    progress { display: block; width: 100%; height: 5px; margin: 6px 0; appearance: none; border: 0; border-radius: 4px; overflow: hidden; background: var(--line); }
+    progress::-webkit-progress-bar { background: var(--line); }
+    progress::-webkit-progress-value { background: var(--reading-color, var(--accent)); }
+    progress::-moz-progress-bar { background: var(--reading-color, var(--accent)); }
+    .table { width: 100%; border-collapse: collapse; text-align: left; }
+    .table th, .table td { padding: 5px 3px; vertical-align: top; }
+    .table th:first-child, .table td:first-child { padding-left: 0; }
+    .table th { color: var(--muted); font-size: 12px; font-weight: 500; }
+    .table tbody tr { border-top: 1px solid var(--line); }
+    .table :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; }
+    .table td small { white-space: normal; }
+    .table-soc { display: inline-flex; align-items: center; gap: 3px; }
+    .table td .icon { width: 18px; height: 18px; vertical-align: middle; }
+    .table td .icon svg { width: 18px; height: 18px; }
+    .empty { padding: 12px 14px; color: var(--muted); }
+    @media (max-width: 1080px) { .gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 680px) { main { padding-inline: 12px; } .gallery { grid-template-columns: minmax(0, 1fr); } }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <div>
+        <h1 id="heading">Sonnenstrom · Kartenvorschau</h1>
+        <p class="muted" id="demo">Beispieldaten · keine Verbindung zu Home Assistant.</p>
+      </div>
+      <div class="controls">
+        <button type="button" id="language" lang="en">English</button>
+        <button type="button" id="compare" aria-pressed="false">Alle Entwürfe vergleichen</button>
+        <button type="button" id="motion" aria-pressed="false">Animation pausieren</button>
+        <button type="button" id="theme" aria-pressed="false">Dunkelmodus</button>
+      </div>
+    </header>
+    <div class="gallery" data-view="focus"></div>
+  </main>
+  <script>
+    const sections = ['pv', 'total', 'batteries', 'loads'];
+    const variants = ['entities', 'tiles', 'levels', 'split', 'compact'];
+    const messages = {
+      de: {
+        title: 'Sonnenstrom · Kartenvorschau', demo: 'Beispieldaten · keine Verbindung zu Home Assistant.',
+        compare: 'Alle Entwürfe vergleichen', motion: 'Animation pausieren', theme: 'Dunkelmodus',
+        pv: 'PV-Anlage', total: 'Speicher gesamt', batteries: 'Speicher', loads: 'Verbraucher',
+        pvPower: 'Aktuelle PV-Leistung',
+        entities: 'Entitätenliste', tiles: 'Kacheln', levels: 'Akkusymbole mit Gesamtbalken', split: 'Vier Einzelkarten', compact: 'Kompakte Tabelle',
+        visible: 'Sichtbare Abschnitte', preview: 'Vorschau', empty: 'Keine Abschnitte eingeblendet.',
+        device: 'Gerät', power: 'Leistung', level: 'Ladestand', totalLevel: 'Gesamtladestand', approx: 'ca.', of: 'von',
+        fullIn: hours => `Voll in ${hours} Stunden`, emptyIn: hours => `${hours} Stunden verbleibend`,
+        estimate: 'Restzeiten gelten bei gleichbleibender Leistung.',
+        usableStorage: 'Nutzbare Energie oberhalb des technischen Mindest-SoC',
+        charger: 'Ladeziegel', charging: 'Lädt', waiting: 'Wartet', today: 'heute',
+      },
+      en: {
+        title: 'Sonnenstrom · Card preview', demo: 'Sample data · not connected to Home Assistant.',
+        compare: 'Compare all designs', motion: 'Pause animation', theme: 'Dark mode',
+        pv: 'Solar PV', total: 'Total storage', batteries: 'Storage', loads: 'Consumer',
+        pvPower: 'Current solar PV output',
+        entities: 'Entities list', tiles: 'Tiles', levels: 'Battery icons with total charge bar', split: 'Four separate cards', compact: 'Compact table',
+        visible: 'Visible sections', preview: 'Preview', empty: 'No sections displayed.',
+        device: 'Device', power: 'Power', level: 'State of charge', totalLevel: 'Total state of charge', approx: 'approx.', of: 'of',
+        fullIn: hours => `Full in ${hours} hours`, emptyIn: hours => `${hours} hours remaining`,
+        estimate: 'Time estimates assume constant power.',
+        usableStorage: 'Usable energy above the technical minimum state of charge',
+        charger: 'Portable EV charger', charging: 'Charging', waiting: 'Waiting', today: 'today',
+      },
+    };
+    let language = 'de';
+    const t = key => messages[language][key];
+    const number = (value, decimals = 0) => new Intl.NumberFormat(language === 'de' ? 'de-DE' : 'en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(value);
+    const energy = value => `${number(value, 1)} kWh`;
+    const power = value => `${number(value)} W`;
+    const dailyEnergy = ({ dailyKwh }) => {
+      const rounded = Math.round(dailyKwh * 10) / 10;
+      return rounded > 0 ? `<small>${energy(rounded)} ${t('today')}</small>` : '';
+    };
+    const consumerStatus = item => t(item.active ? 'charging' : 'waiting');
+    const pvSources = [
+      { kwp: 4.2, watts: 4200, dailyKwh: 7.1 },
+      { kwp: 0.8, watts: 800, dailyKwh: 1.3 },
+    ];
+    const pv = {
+      watts: pvSources.reduce((sum, source) => sum + source.watts, 0),
+      dailyKwh: pvSources.reduce((sum, source) => sum + source.dailyKwh, 0),
+    };
+    const pvMax = Math.round(1000 * pvSources.reduce((sum, source) => sum + source.kwp, 0));
+    const batteries = [
+      { name: 'Varta PulseNeo 6', soc: 60, capacity: 5.8, minSoc: 5, watts: -455, showRawSoc: true },
+      { name: 'Marstek 1', soc: 12, capacity: 5.15, minSoc: 12, watts: 0 },
+      { name: 'Marstek 2', soc: 50, capacity: 5.15, minSoc: 12, watts: 352, active: true },
+    ];
+    const usableEnergy = ({ capacity, minSoc }, soc) => capacity * (Math.max(minSoc, Math.min(soc, 100)) - minSoc) / 100;
+    const availableEnergy = item => usableEnergy(item, item.soc);
+    const displayedSoc = item => item.showRawSoc || item.minSoc == null
+      ? item.soc
+      : Math.round(100 * availableEnergy(item) / usableEnergy(item, 100));
+    const totalAvailable = batteries.reduce((sum, item) => sum + availableEnergy(item), 0);
+    const totalCapacity = batteries.reduce((sum, item) => sum + usableEnergy(item, 100), 0);
+    const loads = [
+      { nameKey: 'charger', icon: 'car', watts: 2300, dailyKwh: 4.6, active: true },
+      { ...batteries[2], dailyKwh: 1.2 },
+      { ...batteries[1], dailyKwh: 0 },
+    ];
+    const drawings = {
+      battery: '<rect x="3" y="6" width="16" height="12" rx="2"/><path d="M19 10h2v4h-2"/>',
+      car: '<path class="activity-drawing" d="M5 16v2m14-2v2M5 11l2-4h10l2 4M4 11h16v5H4zM7 13.5h1m8 0h1"/>',
+    };
+    const remaining = item => {
+      const { watts, capacity, soc } = item;
+      if (!watts) return '';
+      const remainingKwh = watts > 0 ? capacity * (100 - soc) / 100 : availableEnergy(item);
+      if (remainingKwh <= 0) return '';
+      const remainingHours = remainingKwh / (Math.abs(watts) / 1000);
+      const hours = number(Number(remainingHours.toFixed(1)), 1);
+      return `<small class="remaining" title="${t('estimate')}">${t(watts > 0 ? 'fullIn' : 'emptyIn')(hours)}</small>`;
+    };
+    const socLevel = soc => soc < 20 ? 'low' : soc < 60 ? 'medium' : 'high';
+    const icon = (item, announceSoc = false) => {
+      const { icon: name = 'battery', active } = item;
+      const soc = displayedSoc(item);
+      const level = name === 'battery' ? ` data-level="${socLevel(soc)}"` : '';
+      const fill = name === 'battery' && soc > 0 ? `<rect class="battery-fill" x="5" y="8" width="${12 * soc / 100}" height="8" rx="1"/>` : '';
+      const bolt = name === 'battery' && active ? '<g class="charging-bolt"><circle cx="18" cy="6" r="6"/><path d="M18.6 1.2l-4 5.8h3l-.4 3.8 4.3-5.8h-3.1z"/></g>' : '';
+      const accessibility = announceSoc && name === 'battery' ? `role="img" aria-label="${t('level')} ${soc} %"` : 'aria-hidden="true"';
+      return `<span class="icon${active ? ' active' : ''}"${level} ${accessibility}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${drawings[name]}${fill}${bolt}</svg></span>`;
+    };
+    const rows = (items, isBattery) => `<div class="items">${items.map(item => `
+      <div class="row">${icon(item, !isBattery)}
+        <div>${item.name ?? t(item.nameKey)}${isBattery ? remaining(item) : `<small>${consumerStatus(item)}</small>`}</div>
+        <div class="reading"><span class="value">${isBattery ? `${displayedSoc(item)} %` : power(item.watts)}</span>
+          ${isBattery ? `<small title="${t('usableStorage')}">${power(item.watts)} · ${t('approx')} ${energy(availableEnergy(item))}</small>` : dailyEnergy(item)}</div>
+      </div>`).join('')}</div>`;
+    const bar = (value, label) => `<progress value="${value}" max="100" aria-label="${label}">${value} %</progress>`;
+    const table = (items, isBattery) => `
+      <table class="table" aria-label="${t(isBattery ? 'batteries' : 'loads')}">
+        <thead><tr><th scope="col">${t('device')}</th>${isBattery ? '<th scope="col">SoC</th>' : ''}<th scope="col">${t('power')}</th></tr></thead>
+        <tbody>${items.map(item => `
+          <tr><td>${isBattery ? '' : `${icon(item, true)} `}${item.name ?? t(item.nameKey)}${isBattery ? remaining(item) : `<small>${consumerStatus(item)}</small>`}</td>
+            ${isBattery ? `<td class="value"><span class="table-soc">${icon(item)} ${displayedSoc(item)} %</span><small title="${t('usableStorage')}">${t('approx')} ${energy(availableEnergy(item))}</small></td>` : ''}
+            <td class="value">${power(item.watts)}${dailyEnergy(item)}</td></tr>`).join('')}</tbody>
+      </table>`;
+    const totalSoc = Math.round(100 * totalAvailable / totalCapacity);
+    const total = type => `<div class="total-line"><span class="value">${totalSoc} %</span><span title="${t('usableStorage')}" class="${type === 'levels' ? 'muted' : ''}">${t('approx')} ${number(totalAvailable, 1)} ${t('of')} ${energy(totalCapacity)}</span></div>${type === 'levels' ? bar(totalSoc, t('totalLevel')) : ''}`;
+    const pvProduction = max => `<div class="total-line"><span class="value">${power(pv.watts)}</span>${dailyEnergy(pv)}</div>
+      <progress max="${max}" value="${Math.min(pv.watts, max)}" aria-label="${t('pvPower')}" aria-valuetext="${power(pv.watts)}"></progress>`;
+
+    const gallery = document.querySelector('.gallery');
+    function updatePvScale(group) {
+      const bar = group.querySelector('progress');
+      bar.max = pvMax;
+      bar.value = Math.min(pv.watts, pvMax);
+      group.style.setProperty('--pv-ratio', bar.value / pvMax);
+    }
+
+    function renderVariant(type, index) {
+      const previous = gallery.querySelector(`[data-variant="${type}"]`);
+      const disabled = new Set([...previous?.querySelectorAll('input[type="checkbox"]:not(:checked)') ?? []].map(input => input.value));
+      const title = t(type);
+      const content = {
+        pv: pvProduction(pvMax),
+        total: total(type),
+        batteries: type === 'compact' ? table(batteries, true) : rows(batteries, true),
+        loads: type === 'compact' ? table(loads, false) : rows(loads, false),
+      };
+      const variant = document.createElement('article');
+      variant.className = 'variant';
+      variant.dataset.variant = type;
+      variant.hidden = gallery.dataset.view === 'focus' && type !== 'levels';
+      variant.innerHTML = `
+        <div class="variant-head"><h2>${index + 1}. ${title}</h2></div>
+        <details${previous?.querySelector('details').open ? ' open' : ''}><summary>${t('visible')}</summary><div class="options">
+          ${sections.map(key => `<label><input type="checkbox" value="${key}"${disabled.has(key) ? '' : ' checked'}> ${t(key)}</label>`).join('')}
+        </div></details>
+        <section class="preview ${type}" aria-label="${t('preview')}: ${title}">
+          ${sections.map(key => `<section class="group" data-group="${key}"${key === 'total' ? ` data-level="${socLevel(totalSoc)}"` : ''}><h3 class="group-title">${t(key)}</h3>${content[key]}</section>`).join('')}
+          <p class="empty" hidden>${t('empty')}</p>
+        </section>`;
+      const choices = [...variant.querySelectorAll('input[type="checkbox"]')];
+      updatePvScale(variant.querySelector('[data-group="pv"]'));
+      const updateSections = () => {
+        for (const choice of choices) variant.querySelector(`[data-group="${choice.value}"]`).hidden = !choice.checked;
+        variant.querySelector('.empty').hidden = choices.some(choice => choice.checked);
+      };
+      variant.querySelector('.options').addEventListener('change', updateSections);
+      updateSections();
+      if (previous) previous.replaceWith(variant);
+      else gallery.append(variant);
+    }
+
+    const languageButton = document.querySelector('#language');
+    function renderLanguage() {
+      document.documentElement.lang = language;
+      document.title = t('title');
+      document.querySelector('#heading').textContent = t('title');
+      for (const key of ['demo', 'compare', 'motion', 'theme']) document.querySelector(`#${key}`).textContent = t(key);
+      languageButton.lang = language === 'de' ? 'en' : 'de';
+      languageButton.textContent = language === 'de' ? 'English' : 'Deutsch';
+      variants.forEach(renderVariant);
+    }
+    languageButton.addEventListener('click', () => {
+      language = language === 'de' ? 'en' : 'de';
+      renderLanguage();
+    });
+    renderLanguage();
+
+    const compare = document.querySelector('#compare');
+    compare.addEventListener('click', () => {
+      const showAll = gallery.dataset.view === 'focus';
+      gallery.dataset.view = showAll ? 'comparison' : 'focus';
+      compare.setAttribute('aria-pressed', String(showAll));
+      for (const variant of gallery.children) variant.hidden = !showAll && variant.dataset.variant !== 'levels';
+    });
+
+    const motion = document.querySelector('#motion');
+    motion.addEventListener('click', () => {
+      const paused = document.documentElement.dataset.motion !== 'paused';
+      document.documentElement.dataset.motion = paused ? 'paused' : 'running';
+      motion.setAttribute('aria-pressed', String(paused));
+    });
+
+    const theme = document.querySelector('#theme');
+    theme.addEventListener('click', () => {
+      const dark = document.documentElement.dataset.theme !== 'dark';
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      theme.setAttribute('aria-pressed', String(dark));
+    });
+  </script>
+</body>
+</html>

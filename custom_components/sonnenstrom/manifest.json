@@ -1,0 +1,12 @@
+{
+  "domain": "sonnenstrom",
+  "name": "Sonnenstrom",
+  "codeowners": ["@vogtmh"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "sun", "websocket_api"],
+  "documentation": "https://github.com/vogtmh/sonnenstrom",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/vogtmh/sonnenstrom/issues",
+  "version": "0.6.0"
+}

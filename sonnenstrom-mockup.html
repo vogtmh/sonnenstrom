@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonnenstrom – Karten-Mockup</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #111917;
+    --surface: #1a2521;
+    --outline: #34443c;
+    --ink: #f0f5f1;
+    --muted: #b0c2b7;
+    --mint: #a6efc3;
+    --sun: #ffdc8a;
+    font-family: system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--ink); }
+  main { width: min(1120px, calc(100% - 32px)); margin: 48px auto; }
+  header { display: flex; align-items: end; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: clamp(2.2rem, 6vw, 3.6rem); letter-spacing: -.055em; line-height: 1.05; margin: 7px 0 10px; }
+  h2 { font-size: 1.05rem; letter-spacing: -.015em; }
+  .eyebrow { color: var(--sun); font-size: .76rem; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+  .muted, small { color: var(--muted); }
+  small { display: block; font-size: .82rem; }
+  .layout { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--outline); border-radius: 12px; }
+  button { font: inherit; }
+  .layout button { padding: 8px 12px; border: 0; border-radius: 8px; color: var(--muted); background: transparent; cursor: pointer; }
+  .layout button[aria-pressed="true"] { background: var(--mint); color: #11261a; font-weight: 650; }
+  :focus-visible { outline: 2px solid var(--sun); outline-offset: 3px; }
+  .dashboard { display: grid; gap: 14px; }
+  .dashboard[data-layout="split"] { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  .card { min-width: 0; background: var(--surface); border: 1px solid var(--outline); border-radius: 18px; overflow: hidden; }
+  .card-config { border-bottom: 1px solid var(--outline); }
+  summary { padding: 12px 18px; color: var(--muted); cursor: pointer; font-size: .85rem; }
+  summary:hover { color: var(--mint); }
+  .options { padding: 0 18px 14px; display: flex; flex-wrap: wrap; gap: 8px 16px; }
+  label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: .85rem; }
+  input { accent-color: var(--mint); }
+  .sections { display: grid; }
+  .dashboard[data-layout="all"] .sections:has(.total:not([hidden])):has(.batteries:not([hidden])) { grid-template-columns: 2fr 3fr; }
+  .dashboard[data-layout="all"] .total:not([hidden]) + .batteries { border-inline-start: 1px solid var(--outline); }
+  .section { padding: 20px; min-width: 0; }
+  .loads { grid-column: 1 / -1; }
+  .section:not([hidden]) ~ .loads { border-top: 1px solid var(--outline); }
+  .section-head { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .badge { display: inline-block; color: var(--mint); background: #263d31; border-radius: 20px; padding: 3px 9px; font-size: .73rem; }
+  .badge.sun { color: var(--sun); background: #403826; }
+  .gauge { display: grid; place-items: center; width: 138px; height: 138px; margin: 20px auto 14px; border-radius: 50%; background: conic-gradient(var(--mint) 60%, var(--outline) 0); }
+  .gauge strong { display: grid; place-items: center; width: 118px; height: 118px; border-radius: 50%; background: var(--surface); font-size: 2.25rem; letter-spacing: -.05em; }
+  .energy { text-align: center; }
+  .energy strong { font-size: 1.17rem; }
+  .energy small { margin-top: 5px; }
+  ul { margin: 0; padding: 0; list-style: none; }
+  li { padding: 10px 0; }
+  li + li { border-top: 1px solid var(--outline); }
+  .row { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
+  .row > span:last-child { font-variant-numeric: tabular-nums; }
+  .battery-level { color: var(--mint); font-weight: 650; }
+  meter { display: block; width: 100%; height: 8px; margin: 6px 0; background: var(--outline); border: 0; border-radius: 8px; }
+  meter::-webkit-meter-bar { height: 8px; background: var(--outline); border: 0; border-radius: 8px; }
+  meter::-webkit-meter-optimum-value { background: var(--mint); border-radius: 8px; }
+  meter::-moz-meter-bar { background: var(--mint); border-radius: 8px; }
+  .load-list { display: grid; }
+  .dashboard[data-layout="all"] .load-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .load-list li { padding: 12px; background: var(--bg); border: 1px solid var(--outline); border-radius: 11px; }
+  .dashboard[data-layout="split"] .load-list { gap: 8px; }
+  .load-list .badge { margin: 8px 0 4px; }
+  .daily { margin-top: 8px; color: var(--sun); }
+  .empty { padding: 20px; color: var(--muted); font-size: .85rem; }
+  footer { margin-top: 14px; }
+
+  @media (max-width: 860px) {
+    .dashboard[data-layout="split"] { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    main { margin-top: 24px; }
+    .dashboard[data-layout="all"] .sections:has(.total:not([hidden])):has(.batteries:not([hidden])),
+    .dashboard[data-layout="all"] .load-list { grid-template-columns: 1fr; }
+    .dashboard[data-layout="all"] .total:not([hidden]) + .batteries { border-inline-start: 0; border-top: 1px solid var(--outline); }
+  }
+</style>
+<main>
+  <header>
+    <div>
+      <p class="eyebrow">Home Assistant · Karten-Mockup</p>
+      <h1>Sonnenstrom</h1>
+      <p class="muted">Speicher, Nachtstrom und Überschussverbraucher im Blick.</p>
+    </div>
+    <div class="layout" role="group" aria-label="Dashboard-Anordnung">
+      <button type="button" data-layout="all" aria-pressed="true">Eine Karte</button>
+      <button type="button" data-layout="split" aria-pressed="false">Drei Karten</button>
+    </div>
+  </header>
+  <div class="dashboard" data-layout="all"></div>
+  <footer><small>Beispieldaten · Die Vorschau ist nicht mit Home Assistant verbunden und schaltet keine Geräte.</small></footer>
+</main>
+
+<template id="card">
+  <article class="card">
+    <details class="card-config">
+      <summary>Abschnitte für diese Karte</summary>
+      <div class="options">
+        <label><input type="checkbox" value="total"> Gesamtstand</label>
+        <label><input type="checkbox" value="batteries"> Akkus</label>
+        <label><input type="checkbox" value="loads"> Überschussverbraucher</label>
+      </div>
+    </details>
+    <div class="sections">
+      <section class="section total" data-section="total">
+        <div class="section-head"><h2>Gesamtstand</h2><span class="badge">3 Speicher</span></div>
+        <div class="gauge"><strong aria-label="Gesamtladestand: 60 Prozent">60 %</strong></div>
+        <p class="energy"><strong>ca. 9,7 kWh</strong> <span class="muted">von 16,1 kWh</span><small>Geschätzt aus SoC und nutzbarer Kapazität</small></p>
+      </section>
+      <section class="section batteries" data-section="batteries">
+        <div class="section-head"><h2>Akkus</h2><span class="badge">Nachtstrom: wartet auf Varta</span></div>
+        <ul>
+          <li>
+            <div class="row"><strong>Varta PulseNeo 6</strong><span class="battery-level">60 % · ca. 3,5 kWh</span></div>
+            <meter min="0" max="100" value="60" aria-label="Ladestand Varta">60 %</meter>
+            <div class="row"><small>Regelt selbst</small><small>Lädt mit 420 W</small></div>
+          </li>
+          <li>
+            <div class="row"><strong>Marstek 1</strong><span class="battery-level">70 % · ca. 3,6 kWh</span></div>
+            <meter min="0" max="100" value="70" aria-label="Ladestand Marstek 1">70 %</meter>
+            <div class="row"><small>Heute Nacht: 2. in der Reihenfolge</small><small>Standby · 0 W</small></div>
+          </li>
+          <li>
+            <div class="row"><strong>Marstek 2</strong><span class="battery-level">50 % · ca. 2,6 kWh</span></div>
+            <meter min="0" max="100" value="50" aria-label="Ladestand Marstek 2">50 %</meter>
+            <div class="row"><small>Heute Nacht: zuerst dran</small><small>Lädt mit 350 W</small></div>
+          </li>
+        </ul>
+      </section>
+      <section class="section loads" data-section="loads">
+        <div class="section-head"><h2>Überschussverbraucher</h2><span class="badge sun">Sonnenstrom</span></div>
+        <ul class="load-list">
+          <li>
+            <div class="row"><strong>Ladeziegel</strong><small>Priorität 1</small></div>
+            <span class="badge sun">Lädt · 2.300 W</span>
+            <small>Feste Ladeleistung</small>
+            <p class="daily"><strong>4,6 kWh</strong> <small style="display: inline">heute · gemessene Ladeenergie</small></p>
+          </li>
+          <li>
+            <div class="row"><strong>Marstek 2</strong><small>Priorität 2</small></div>
+            <span class="badge">Lädt · 350 W</span>
+            <small>Leistung folgt dem Restüberschuss</small>
+          </li>
+          <li>
+            <div class="row"><strong>Marstek 1</strong><small>Priorität 3</small></div>
+            <span class="badge">Wartet · 0 W</span>
+            <small>Restüberschuss unter Startschwelle</small>
+          </li>
+        </ul>
+      </section>
+    </div>
+    <p class="empty" hidden>Keine Abschnitte ausgewählt. Über „Abschnitte für diese Karte“ kannst du sie wieder einblenden.</p>
+  </article>
+</template>
+
+<script>
+  const sectionNames = ['total', 'batteries', 'loads'];
+  const layouts = { all: [new Set(sectionNames)], split: sectionNames.map(name => new Set([name])) };
+  const dashboard = document.querySelector('.dashboard');
+  const template = document.querySelector('#card');
+  const buttons = document.querySelectorAll('.layout button');
+
+  function showLayout(layout) {
+    dashboard.dataset.layout = layout;
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button.dataset.layout === layout));
+    }
+    dashboard.replaceChildren(...layouts[layout].map(visible => {
+      const card = template.content.firstElementChild.cloneNode(true);
+      const sections = card.querySelectorAll('[data-section]');
+      const empty = card.querySelector('.empty');
+
+      function updateSections() {
+        for (const section of sections) section.hidden = !visible.has(section.dataset.section);
+        empty.hidden = visible.size > 0;
+      }
+
+      for (const checkbox of card.querySelectorAll('input')) {
+        checkbox.checked = visible.has(checkbox.value);
+        checkbox.addEventListener('change', () => {
+          if (checkbox.checked) visible.add(checkbox.value);
+          else visible.delete(checkbox.value);
+          updateSections();
+        });
+      }
+      updateSections();
+      return card;
+    }));
+  }
+
+  for (const button of buttons) button.addEventListener('click', () => showLayout(button.dataset.layout));
+  showLayout('all');
+</script>
+</html>

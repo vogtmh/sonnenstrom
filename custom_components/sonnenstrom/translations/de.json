@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {"user": {"title": "Sonnenstrom einrichten", "description": "Nach dem Hinzufügen die Sonnenstrom-Einstellungsseite öffnen und die Geräte hinzufügen. Die Gerätesteuerung ist zunächst aus."}},
+    "abort": {"already_configured": "Sonnenstrom ist bereits eingerichtet."},
+    "create_entry": {"default": "Nächster Schritt: die [Sonnenstrom-Einstellungen](/sonnenstrom-settings) öffnen und die Geräte hinzufügen."}
+  },
+  "options": {
+    "abort": {"use_settings_page": "Sonnenstrom wird auf einer eigenen Seite eingerichtet: [Sonnenstrom-Einstellungen öffnen](/sonnenstrom-settings). Alternativ über das Zahnrad auf der Sonnenstrom-Karte."}
+  },
+  "entity": {"select": {"mode": {"name": "Sonnenstrom Modus", "state": {"off": "Aus", "simulation": "Simulation", "on": "Ein"}}}}
+}

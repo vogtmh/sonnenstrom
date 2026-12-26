@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {"user": {"title": "Set up Sonnenstrom", "description": "After adding the integration, open the Sonnenstrom settings page to add your devices. Hardware control starts off."}},
+    "abort": {"already_configured": "Sonnenstrom is already configured."},
+    "create_entry": {"default": "Next step: open the [Sonnenstrom settings](/sonnenstrom-settings) and add your devices."}
+  },
+  "options": {
+    "abort": {"use_settings_page": "Sonnenstrom is configured on its own page: [open Sonnenstrom settings](/sonnenstrom-settings). You can also reach it with the gear icon on the Sonnenstrom card."}
+  },
+  "entity": {"select": {"mode": {"name": "Sonnenstrom mode", "state": {"off": "Off", "simulation": "Simulation", "on": "On"}}}}
+}

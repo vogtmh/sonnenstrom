@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sonnenstrom – Integrationskonfiguration</title>
+  <style>
+    :root { color-scheme: light; --page:#fafafa; --surface:#fff; --text:#212121; --muted:#565656; --line:#ddd; --accent:#00789e; --tint:#e8f5fa; --field:#f3f3f3; font:14px/1.45 Roboto,system-ui,sans-serif; }
+    * { box-sizing:border-box; }
+    [hidden] { display:none !important; }
+    body { margin:0; background:var(--page); color:var(--text); }
+    header { padding:16px max(16px,calc((100% - 740px)/2)); background:var(--surface); border-bottom:1px solid var(--line); }
+    main { max-width:772px; margin:28px auto; padding:0 16px; }
+    h1,h2,h3,p { margin:0; }
+    h1 { font-size:22px; }
+    h2 { font-size:18px; }
+    h3 { font-size:15px; }
+    small,.muted { color:var(--muted); }
+    small { display:block; }
+    form { margin-top:16px; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--surface); }
+    .menu { display:flex; overflow:auto; padding:0 8px; border-bottom:1px solid var(--line); }
+    button { font:inherit; cursor:pointer; border:0; padding:9px 12px; background:transparent; color:var(--accent); font-weight:600; }
+    .menu button { white-space:nowrap; border-bottom:3px solid transparent; color:var(--muted); }
+    .menu button[aria-current="true"] { border-bottom-color:var(--accent); color:var(--accent); }
+    :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    section,footer { padding:16px; }
+    section > p { margin:4px 0 14px; }
+    fieldset { min-width:0; margin:0 0 14px; padding:12px; border:1px solid var(--line); border-radius:8px; }
+    legend { padding:0 5px; font-weight:600; }
+    .entry-list { display:grid; gap:8px; margin-bottom:8px; }
+    .entry-button { width:100%; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px; text-align:left; color:var(--text); border:1px solid var(--line); border-radius:8px; }
+    .entry-button:hover { background:var(--field); }
+    .entry-button small { font-weight:400; }
+    section:has(.entry.active) > :not(.entry-list),
+    .entry-list:has(.entry.active) > .entry:not(.active),
+    .entry.active > .entry-button { display:none; }
+    .entry-detail > button { padding-inline:0; }
+    .entry-detail > h3 { margin:6px 0 12px; font-size:18px; }
+    .entry-detail > fieldset { margin:0; padding:0; border:0; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:10px 14px; margin:8px 0; }
+    label { display:grid; gap:4px; min-width:0; }
+    label.check { display:flex; align-items:center; gap:8px; margin:8px 0; }
+    input,select { width:100%; font:inherit; color:var(--text); background:var(--field); border:0; border-bottom:1px solid #8b8b8b; border-radius:4px 4px 0 0; padding:8px; }
+    input[type=checkbox] { width:auto; accent-color:var(--accent); }
+    output,.info { display:block; padding:9px 10px; background:var(--tint); border-radius:6px; margin-top:8px; }
+    footer { border-top:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+    .primary { color:white; background:var(--accent); border-radius:8px; }
+    #result { color:var(--muted); }
+    #result[data-error="true"] { color:#a32524; }
+  </style>
+</head>
+<body>
+<header>Einstellungen › Geräte &amp; Dienste › Sonnenstrom</header>
+<main>
+  <h1>Sonnenstrom konfigurieren</h1>
+  <p class="muted">Interaktiver Mockup mit Beispielentitäten. Keine Verbindung zu Home Assistant.</p>
+  <form novalidate>
+    <nav class="menu" aria-label="Konfigurationsbereiche">
+      <button type="button" data-page="measure">Messwerte</button>
+      <button type="button" data-page="pv">PV-Anlagen</button>
+      <button type="button" data-page="devices">Geräte</button>
+      <button type="button" data-page="day">Sonnenstrom</button>
+      <button type="button" data-page="night">Nachtstrom</button>
+      <button type="button" data-page="operation">Betrieb</button>
+    </nav>
+    <section id="measure" aria-labelledby="measure-title">
+      <h2 id="measure-title">Messwerte</h2>
+      <p class="muted">Die Ersatzquelle übernimmt nur die Netzmessung. Varta-Akkudaten werden dadurch nicht ersetzt.</p>
+      <fieldset id="primary"><legend>Netzleistung · Hauptquelle</legend><small>Varta · meldet ca. alle 5 Sekunden</small></fieldset>
+      <fieldset id="fallback"><legend>Netzleistung · Ersatzquelle</legend><small>Stromzähler · meldet ca. alle 10 Sekunden</small></fieldset>
+    </section>
+    <section id="pv" aria-labelledby="pv-title" hidden>
+      <h2 id="pv-title">PV-Anlagen</h2>
+      <p class="muted">Füge pro Anlage oder Wechselrichter eine eigene Quelle hinzu. Verwende einen Summensensor nicht zusätzlich zu seinen Einzelquellen.</p>
+      <p id="pv-empty" class="muted" hidden>Keine PV-Anlage eingerichtet. Die Integration kann auch ohne PV-Messwerte genutzt werden.</p>
+      <div id="pv-plants" class="entry-list"></div>
+      <button type="button" id="add-pv">＋ PV-Anlage hinzufügen</button>
+      <output id="pv-total" aria-live="polite" hidden></output>
+    </section>
+    <section id="devices" aria-labelledby="devices-title" hidden>
+      <h2 id="devices-title">Geräte</h2>
+      <p class="muted">Messwerte und Steuerentitäten einmal pro Gerät zuordnen.</p>
+      <div id="device-list" class="entry-list">
+      <fieldset id="varta">
+        <legend>Varta PulseNeo 6</legend>
+        <small>Nur lesen · keine Ansteuerung durch Sonnenstrom</small>
+        <div class="grid battery-capacity">
+          <label>Ladestand (%)<input list="entities" value="sensor.varta_soc" required></label>
+          <label>Kapazität für 0–100 % (kWh)<input class="capacity" type="number" min="0.01" step="any" value="5.8" required></label>
+          <label>Technischer Mindest-SoC (%)<input class="min-soc" type="number" min="0" max="99.9" step="0.1" value="5" required></label>
+          <label>Restzeit-Sensor (optional)<input list="entities" value="sensor.varta_restzeit"></label>
+        </div>
+      </fieldset>
+      <fieldset id="charger">
+        <legend>Ladeziegel</legend>
+        <div class="grid">
+          <label>Gemessene Ladeleistung (W)<input list="entities" value="sensor.auto_ladeleistung" required></label>
+          <label>Schaltentität<input list="entities" value="switch.ladeziegel" required></label>
+          <label>Geladene Energie heute (kWh, optional)<input list="entities" value="sensor.auto_energie_heute"></label>
+        </div>
+      </fieldset>
+      </div>
+      <button type="button" id="add-store">＋ Marstek hinzufügen</button>
+    </section>
+    <section id="day" aria-labelledby="day-title" hidden>
+      <h2 id="day-title">Sonnenstrom</h2>
+      <p class="muted">Kleinere Prioritätszahl bedeutet Vorrang. Die Startschwelle muss während der ganzen Startverzögerung erreicht sein.</p>
+      <div id="policies" class="entry-list"></div>
+    </section>
+    <section id="night" aria-labelledby="night-title" hidden>
+      <h2 id="night-title">Nachtstrom</h2>
+      <p class="muted">Die Marsteks übernehmen erst, wenn die Varta ihre Entladegrenze erreicht hat.</p>
+      <fieldset>
+        <legend>Zeit und Freigabe</legend>
+        <div class="grid">
+          <label>Zeitfenster<select id="night-mode"><option value="solar">Sonnenuntergang bis Sonnenaufgang</option><option value="clock">Feste Uhrzeiten</option></select></label>
+          <label>Abgabeleistung gesamt (W)<input type="number" min="1" value="200" required></label>
+          <label>Varta-Freigabe ab Ladestand ≤ (%)<input type="number" min="0" max="100" value="5" required></label>
+        </div>
+        <div id="clock-fields" class="grid" hidden>
+          <label>Beginn<input type="time" value="18:00" required></label>
+          <label>Ende<input type="time" value="06:00" required></label>
+        </div>
+      </fieldset>
+      <fieldset><legend>Teilnehmende Speicher</legend><div id="night-stores"></div><p class="info" id="rotation"></p></fieldset>
+    </section>
+    <section id="operation" aria-labelledby="operation-title" hidden>
+      <h2 id="operation-title">Betrieb</h2>
+      <p class="muted">Messwerte und Sollwerte zuerst prüfen, bevor die Integration Geräte ansteuert.</p>
+      <label>Betriebsmodus<select id="mode"><option value="observe">Beobachten · keine Geräte steuern</option><option value="control">Steuerung aktivieren (nur Vorschau)</option></select></label>
+      <p class="info" id="operation-preview">Beobachtungsmodus · Es werden keine Schaltbefehle gesendet.</p>
+      <small>Bei fehlenden erforderlichen Messwerten bleiben neue Starts gesperrt. Ist nur der Varta-Netzwert veraltet, kann der Stromzähler übernehmen.</small>
+    </section>
+    <footer><span id="result" role="status"></span><button type="submit" class="primary">Konfiguration prüfen</button></footer>
+  </form>
+</main>
+<datalist id="entities"></datalist>
+<script>
+  const form = document.querySelector('form');
+  const menu = [...form.querySelectorAll('[data-page]')];
+  let activeEntry = null;
+  function closeEntry(restoreFocus = true) {
+    if (!activeEntry) return;
+    const entry = activeEntry;
+    activeEntry = null;
+    entry.classList.remove('active');
+    entry.querySelector('.entry-detail').hidden = true;
+    if (restoreFocus) entry.querySelector('.entry-button').focus();
+  }
+  function openEntry(entry) {
+    closeEntry(false);
+    activeEntry = entry;
+    entry.classList.add('active');
+    const detail = entry.querySelector('.entry-detail');
+    detail.hidden = false;
+    detail.querySelector('.entry-back').focus();
+  }
+  function showPage(id) {
+    closeEntry(false);
+    for (const button of menu) {
+      const current = button.dataset.page === id;
+      document.getElementById(button.dataset.page).hidden = !current;
+      button.setAttribute('aria-current', String(current));
+    }
+  }
+  menu.forEach(button => button.addEventListener('click', () => showPage(button.dataset.page)));
+  showPage('measure');
+
+  function showFields(group, visible) {
+    group.hidden = !visible;
+    group.querySelectorAll('input, select').forEach(input => { input.disabled = !visible; });
+  }
+
+  let entryCount = 0;
+  function addEntry(list, fields, description = '') {
+    const entry = document.createElement('div');
+    entry.className = 'entry';
+    entry.innerHTML = `
+      <button type="button" class="entry-button">
+        <span><span class="entry-name"></span><small></small></span><span aria-hidden="true">›</span>
+      </button>
+      <div class="entry-detail" role="region" aria-labelledby="entry-title-${++entryCount}" hidden>
+        <button type="button" class="entry-back">← Zurück zur Liste</button>
+        <h3 id="entry-title-${entryCount}"></h3>
+      </div>`;
+    const button = entry.querySelector('.entry-button');
+    const detail = entry.querySelector('.entry-detail');
+    const legend = fields.querySelector('legend');
+    entry.querySelector('.entry-name').textContent = legend.textContent;
+    detail.querySelector('h3').textContent = legend.textContent;
+    legend.hidden = true;
+    const subtitle = button.querySelector('small');
+    subtitle.textContent = description;
+    subtitle.hidden = !description;
+    detail.append(fields);
+    button.addEventListener('click', () => openEntry(entry));
+    detail.querySelector('.entry-back').addEventListener('click', () => closeEntry());
+    list.append(entry);
+    return entry;
+  }
+
+  const deviceList = document.querySelector('#device-list');
+  addEntry(deviceList, document.querySelector('#varta'), 'Speicher · nur lesen');
+  addEntry(deviceList, document.querySelector('#charger'), 'Verbraucher');
+  function addCapacityPreview(fields) {
+    const grid = fields.querySelector('.battery-capacity');
+    const capacity = grid.querySelector('.capacity');
+    const minimum = grid.querySelector('.min-soc');
+    const help = document.createElement('small');
+    help.textContent = 'Wenn der SoC-Sensor die technische Untergrenze bereits als 0 % meldet, gib hier 0 % und die dazu passende nutzbare Kapazität ein. Die Nachtstrom-Reserve ist separat.';
+    const output = document.createElement('output');
+    grid.after(help, output);
+    const format = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 });
+    const update = () => {
+      output.textContent = capacity.validity.valid && minimum.validity.valid
+        ? `Nutzbare Kapazität: ${format.format(capacity.valueAsNumber * (1 - minimum.valueAsNumber / 100))} kWh`
+        : 'Für die nutzbare Kapazität bitte Kapazität und Mindest-SoC gültig eingeben.';
+    };
+    capacity.addEventListener('input', update);
+    minimum.addEventListener('input', update);
+    update();
+  }
+  addCapacityPreview(document.querySelector('#varta'));
+
+  const entities = document.querySelector('#entities');
+  function addEntities(...ids) {
+    for (const id of ids) {
+      const option = document.createElement('option');
+      option.value = id;
+      entities.append(option);
+    }
+  }
+  addEntities(...Array.from(form.querySelectorAll('[list=entities]'), input => input.value).filter(Boolean));
+
+  function addMeasurement(parent, prefix, directions, raw, initialMode = 'combined') {
+    const [positive, negative] = directions;
+    const block = document.createElement('div');
+    block.innerHTML = `
+      <div class="grid"><label>Messart<select class="measurement"><option value="combined">Eine Kombientität</option><option value="separate">Zwei getrennte Entitäten</option></select></label></div>
+      <div class="grid combined">
+        <label>Leistungsentität<input list="entities" value="sensor.${prefix}_leistung" required></label>
+        <label>Positiver Wert bedeutet …<select class="direction"><option value="positive">${positive}</option><option value="negative">${negative}</option></select></label>
+      </div>
+      <div class="grid separate">
+        <label>${positive} (W)<input list="entities" value="sensor.${prefix}_eingang" required></label>
+        <label>${negative} (W)<input list="entities" value="sensor.${prefix}_ausgang" required></label>
+      </div>
+      <output aria-live="polite"></output>`;
+    parent.append(block);
+    addEntities(`sensor.${prefix}_leistung`, `sensor.${prefix}_eingang`, `sensor.${prefix}_ausgang`);
+    const mode = block.querySelector('.measurement');
+    const direction = block.querySelector('.direction');
+    const update = () => {
+      const combined = mode.value === 'combined';
+      showFields(block.querySelector('.combined'), combined);
+      showFields(block.querySelector('.separate'), !combined);
+      const preview = raw === 0 ? '0 W' : `${Math.abs(raw)} W ${((raw > 0) === (direction.value === 'positive')) ? positive : negative}`;
+      block.querySelector('output').textContent = combined ? `Vorzeichenbeispiel: ${raw} W → ${preview}` : 'Getrenntes Beispiel: 420 W Eingang, 0 W Ausgang. Beide Werte müssen aktuell sein.';
+    };
+    mode.value = initialMode;
+    mode.addEventListener('change', update);
+    direction.addEventListener('change', update);
+    update();
+  }
+  addMeasurement(document.querySelector('#primary'), 'varta_netz', ['Bezug', 'Einspeisung'], -420);
+  addMeasurement(document.querySelector('#fallback'), 'stromzaehler', ['Bezug', 'Einspeisung'], 420, 'separate');
+  addMeasurement(document.querySelector('#varta'), 'varta_akku', ['Laden', 'Entladen'], -455);
+
+  function addPolicy(name, priority, fixed) {
+    const policy = document.createElement('fieldset');
+    policy.innerHTML = `
+      <legend>${name}</legend>
+      <div class="grid">
+        <label>Priorität<input type="number" min="1" value="${priority}" required></label>
+        <label>Leistungsmodus<select class="policy-mode"><option value="fixed">Feste Leistung</option><option value="range">Leistungsbereich</option></select></label>
+        <label>Startschwelle (W)<input type="number" min="1" value="${fixed ? 2500 : 250}" required></label>
+        <label>Startverzögerung (min)<input type="number" min="0" value="10" required></label>
+      </div>
+      <div class="grid fixed"><label>Feste Ladeleistung (W)<input type="number" min="1" value="${fixed ? 2300 : 300}" required></label></div>
+      <div class="grid range">
+        <label>Minimum (W)<input type="number" min="1" value="200" required></label>
+        <label>Maximum (W)<input type="number" min="1" value="1000" required></label>
+        <label>Schrittweite (W)<input type="number" min="1" value="50" required></label>
+      </div>`;
+    const entry = addEntry(document.querySelector('#policies'), policy);
+    const subtitle = entry.querySelector('.entry-button small');
+    subtitle.hidden = false;
+    const mode = policy.querySelector('.policy-mode');
+    const priorityInput = policy.querySelector('input');
+    mode.value = fixed ? 'fixed' : 'range';
+    const update = () => {
+      showFields(policy.querySelector('.fixed'), mode.value === 'fixed');
+      showFields(policy.querySelector('.range'), mode.value === 'range');
+      subtitle.textContent = `${mode.selectedOptions[0].textContent} · Prio ${priorityInput.value || '–'}`;
+    };
+    mode.addEventListener('change', update);
+    priorityInput.addEventListener('input', update);
+    update();
+  }
+  addPolicy('Ladeziegel', 1, true);
+
+  const nightStores = document.querySelector('#night-stores');
+  function updateRotation() {
+    const count = nightStores.querySelectorAll('input[type=checkbox]:checked').length;
+    document.querySelector('#rotation').textContent = count >= 2
+      ? 'Tägliche Rotation aktiv: Die Reihenfolge wechselt zu Beginn des Nachtfensters.'
+      : 'Rotation beginnt ab zwei teilnehmenden Marsteks.';
+  }
+  let storeCount = 0;
+  function addStore() {
+    const index = ++storeCount;
+    const name = `Marstek ${index}`;
+    const prefix = `marstek_${index}`;
+    const store = document.createElement('fieldset');
+    store.innerHTML = `
+      <legend>${name}</legend>
+      <div class="grid battery-capacity">
+        <label>Ladestand (%)<input list="entities" value="sensor.${prefix}_soc" required></label>
+        <label>Kapazität für 0–100 % (kWh)<input class="capacity" type="number" min="0.01" step="any" value="5.15" required></label>
+        <label>Technischer Mindest-SoC (%)<input class="min-soc" type="number" min="0" max="99.9" step="0.1" value="12" required></label>
+        <label>Restzeit-Sensor (optional)<input list="entities" placeholder="sensor.…"></label>
+        <label>Geladene Energie heute (kWh, optional)<input list="entities" value="sensor.${prefix}_energie_heute"></label>
+      </div>
+      <small>Die Karte zeigt den nutzbaren Ladestand: Der technische Mindest-SoC entspricht 0 %, ein voller Akku 100 %.</small>
+      <h3>Profilsteuerung</h3>
+      <div class="grid">
+        <label>Profilentität für den Watt-Sollwert<input list="entities" value="number.${prefix}_profil_leistung" required></label>
+        <label>Profilbetrieb<select class="profile-mode"><option value="always-on">Profil bleibt aktiv</option><option value="switched">Profil ein- und ausschalten</option></select></label>
+        <label>Positiver Sollwert bedeutet …<select required><option value="">Richtung auswählen</option><option value="charge">Laden</option><option value="discharge">Entladen</option></select></label>
+        <label>Unterer Sollwert (W)<input type="number" max="-1" value="-2500" required></label>
+        <label>Oberer Sollwert (W)<input type="number" min="1" value="800" required></label>
+      </div>
+      <div class="grid profile-switch" hidden><label>Schaltentität für das Profil<input list="entities" value="switch.${prefix}_profil" required disabled></label></div>
+      <small class="profile-help"></small>
+      <small>Die Vorzeichenrichtung und die Grenzen gelten für den geschriebenen Sollwert. Die tatsächliche Akkuleistung wird separat gemessen.</small>`;
+    const entry = addEntry(deviceList, store, 'Speicher');
+    const profileMode = store.querySelector('.profile-mode');
+    const updateProfile = () => {
+      const switched = profileMode.value === 'switched';
+      showFields(store.querySelector('.profile-switch'), switched);
+      store.querySelector('.profile-help').textContent = switched
+        ? 'Sonnenstrom schreibt zuerst den Sollwert und schaltet das Profil danach ein. Zum Stoppen schaltet es das Profil aus.'
+        : 'Sonnenstrom ändert nur den Sollwert. Zum Stoppen schreibt es 0 W; das Profil bleibt eingeschaltet.';
+    };
+    profileMode.addEventListener('change', updateProfile);
+    updateProfile();
+    addCapacityPreview(store);
+    addEntities(...Array.from(store.querySelectorAll('[list=entities]'), input => input.value).filter(Boolean));
+    addMeasurement(store, prefix, ['Laden', 'Entladen'], 350);
+    addPolicy(name, index + 1, false);
+    const night = document.createElement('div');
+    night.innerHTML = `<label class="check"><input type="checkbox" checked> ${name} für Nachtstrom freigeben</label><div class="grid"><label>Akkureserve ${name} (%)<input type="number" min="0" max="100" value="10" required></label></div>`;
+    nightStores.append(night);
+    const enabled = night.querySelector('input[type=checkbox]');
+    enabled.addEventListener('change', () => {
+      showFields(night.querySelector('.grid'), enabled.checked);
+      updateRotation();
+    });
+    updateRotation();
+    return entry;
+  }
+  addStore();
+  document.querySelector('#add-store').addEventListener('click', () => {
+    openEntry(addStore());
+  });
+
+  const pvPlants = document.querySelector('#pv-plants');
+  const pvTotal = document.querySelector('#pv-total');
+  const pvEmpty = document.querySelector('#pv-empty');
+  const pvNumber = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 });
+  let pvCount = 0;
+  function updatePvSettings() {
+    const hasPlants = pvPlants.childElementCount > 0;
+    pvTotal.hidden = !hasPlants;
+    pvEmpty.hidden = hasPlants;
+    const capacities = [...pvPlants.querySelectorAll('.pv-capacity')];
+    if (capacities.some(input => !input.validity.valid)) {
+      pvTotal.textContent = 'Gesamtleistung: Bitte für jede Anlage eine gültige Leistung in kWp eingeben.';
+      return;
+    }
+    const totalKwp = capacities.reduce((sum, input) => sum + input.valueAsNumber, 0);
+    pvTotal.textContent = `Gesamtleistung: ${pvNumber.format(totalKwp)} kWp · Skala des PV-Balkens: ${pvNumber.format(Math.round(totalKwp * 1000))} W. Die Regelung bleibt unverändert.`;
+  }
+  function addPvPlant() {
+    const index = ++pvCount;
+    const plant = document.createElement('fieldset');
+    plant.innerHTML = `
+      <legend>PV-Anlage ${index}</legend>
+      <div class="grid">
+        <label>Name<input class="pv-name" value="PV-Anlage ${index}" required></label>
+        <label>Installierte Leistung (kWp)<input class="pv-capacity" type="number" min="0.001" step="0.001" required></label>
+        <label>Erzeugungsleistung (W)<input class="pv-power" list="entities" placeholder="sensor.…" required></label>
+        <label>Tagesertrag (kWh, optional)<input class="pv-yield" list="entities" placeholder="sensor.…"></label>
+      </div>
+      <button type="button" aria-label="PV-Anlage ${index} entfernen">Entfernen</button>`;
+    const entry = addEntry(pvPlants, plant);
+    const name = plant.querySelector('.pv-name');
+    const remove = plant.querySelector('button');
+    name.addEventListener('input', () => {
+      const title = name.value.trim() || `PV-Anlage ${index}`;
+      entry.querySelector('.entry-name').textContent = title;
+      entry.querySelector('h3').textContent = title;
+      plant.querySelector('legend').textContent = title;
+      remove.setAttribute('aria-label', `${title} entfernen`);
+    });
+    remove.addEventListener('click', () => {
+      closeEntry(false);
+      entry.remove();
+      updatePvSettings();
+      result.textContent = '';
+      addPvButton.focus();
+    });
+    updatePvSettings();
+    return plant;
+  }
+  const addPvButton = document.querySelector('#add-pv');
+  const initialPv = addPvPlant();
+  initialPv.querySelector('.pv-capacity').value = '5';
+  initialPv.querySelector('.pv-power').value = 'sensor.pv_leistung';
+  initialPv.querySelector('.pv-yield').value = 'sensor.pv_ertrag_heute';
+  addEntities('sensor.pv_leistung', 'sensor.pv_ertrag_heute');
+  updatePvSettings();
+  pvPlants.addEventListener('input', event => {
+    if (event.target.matches('.pv-capacity')) updatePvSettings();
+  });
+  addPvButton.addEventListener('click', () => {
+    result.textContent = '';
+    const plant = addPvPlant();
+    openEntry(plant.closest('.entry'));
+    plant.querySelector('.pv-name').focus();
+  });
+  const nightMode = document.querySelector('#night-mode');
+  const updateClock = () => showFields(document.querySelector('#clock-fields'), nightMode.value === 'clock');
+  nightMode.addEventListener('change', updateClock);
+  updateClock();
+  document.querySelector('#mode').addEventListener('change', event => {
+    document.querySelector('#operation-preview').textContent = event.target.value === 'observe'
+      ? 'Beobachtungsmodus · Es werden keine Schaltbefehle gesendet.'
+      : 'Steuerung ausgewählt · Dieser Mockup sendet keine Schaltbefehle.';
+  });
+
+  const result = document.querySelector('#result');
+  form.addEventListener('input', () => { result.textContent = ''; });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    for (const selector of ['.pv-power', '.pv-yield']) {
+      const used = new Set();
+      for (const input of pvPlants.querySelectorAll(selector)) {
+        const entity = input.value.trim();
+        const duplicate = entity && used.has(entity);
+        input.setCustomValidity(duplicate ? 'Diese Entität ist bereits einer PV-Anlage zugeordnet.' : '');
+        if (entity) used.add(entity);
+      }
+    }
+    for (const range of form.querySelectorAll('.range')) {
+      const [min, max] = range.querySelectorAll('input');
+      max.setCustomValidity(!max.disabled && max.valueAsNumber < min.valueAsNumber ? 'Das Maximum muss mindestens so groß wie das Minimum sein.' : '');
+    }
+    const invalid = form.querySelector('input:invalid, select:invalid');
+    result.dataset.error = String(Boolean(invalid));
+    if (invalid) {
+      showPage(invalid.closest('section').id);
+      const entry = invalid.closest('.entry');
+      if (entry) openEntry(entry);
+      result.textContent = `${invalid.labels[0].textContent.trim()}: ${invalid.validationMessage}`;
+      invalid.reportValidity();
+      return;
+    }
+    result.textContent = 'Vorschau geprüft. In Home Assistant wurde nichts gespeichert.';
+  });
+</script>
+</body>
+</html>
