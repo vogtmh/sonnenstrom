@@ -18,7 +18,7 @@ const words = {
     night:'Nachtstrom', nightEnabled:'Gesteuerte Speicher dürfen nachts den Hausverbrauch decken', solarWindow:'Sonnenuntergang bis Sonnenaufgang', fixedWindow:'Feste Uhrzeiten',
     start:'Beginn', end:'Ende', varta_limit:'Erst wenn der Hausspeicher höchstens so viel hat (%)', nightHelp:'Es entlädt immer nur ein Speicher, die Reihenfolge wechselt jede Nacht.',
     fixed:'Feste Werte', fixedHelp:'Bewährte Grundeinstellungen, nicht änderbar.',
-    margin:'PV-Leistungsreserve', min_power:'Minimale Lade- und Entladeleistung', step:'Schrittweite der Speicherleistung', battery_delay:'Startverzögerung Speicher',
+    margin:'PV-Leistungsreserve', min_power:'Minimale Lade- und Entladeleistung', max_power:'Höchste Lade- und Entladeleistung eines Speichers', step:'Schrittweite der Speicherleistung', battery_delay:'Startverzögerung Speicher',
     consumer_delay:'Startverzögerung Verbraucher (Start, sobald der Überschuss die Geräteleistung erreicht)', primary_age:'Hauptzähler gilt als ausgefallen nach', backup_age:'Ersatzzähler gilt als ausgefallen nach', device_age:'Gerät gilt als offline, wenn keiner seiner Sensoren gemeldet hat seit',
     device:'Gerät', chooseDevice:'— Gerät wählen —', noDevice:'Ohne Gerät (Entitäten frei wählen)', choose:'— wählen —', thisDevice:'Dieses Gerät', otherEntities:'Andere Entitäten', more:'Weitere Angaben (optional)',
     name:'Name', soc:'Ladestand', power:'Leistung', power_positive_in:'Positiver Wert bedeutet Laden', setpoint:'Sollwert, den Sonnenstrom schreibt',
@@ -49,7 +49,7 @@ const words = {
     night:'Nighttime', nightEnabled:'Controlled batteries may cover the house load at night', solarWindow:'Sunset to sunrise', fixedWindow:'Fixed times',
     start:'Start', end:'End', varta_limit:'Only when the home battery is at or below (%)', nightHelp:'Only one battery discharges at a time; the order rotates every night.',
     fixed:'Fixed values', fixedHelp:'Proven baseline settings, not editable.',
-    margin:'PV power margin', min_power:'Minimum charge and discharge power', step:'Battery power step', battery_delay:'Battery start delay',
+    margin:'PV power margin', min_power:'Minimum charge and discharge power', max_power:'Maximum charge and discharge power of a battery', step:'Battery power step', battery_delay:'Battery start delay',
     consumer_delay:'Consumer start delay (starts once the surplus reaches its power)', primary_age:'Main meter counts as failed after', backup_age:'Backup meter counts as failed after', device_age:'A device counts as offline when none of its sensors reported for',
     device:'Device', chooseDevice:'— choose device —', noDevice:'No device (choose entities freely)', choose:'— choose —', thisDevice:'This device', otherEntities:'Other entities', more:'More (optional)',
     name:'Name', soc:'State of charge', power:'Power', power_positive_in:'Positive value means charging', setpoint:'Setpoint written by Sonnenstrom',
@@ -76,7 +76,7 @@ const SPECS = {
   varta: [...battery, {key:'remaining', role:'duration', optional:true}, {key:'last_fetch', role:'timestamp', optional:true, help:'lastFetchHelp'}],
   profiles: [
     ...battery.slice(0, 2), {key:'setpoint', role:'setpoint', help:'setpointHelp'}, {key:'positive_charge', type:'direction'}, ...battery.slice(2),
-    {key:'max_charge', type:'number', min:100, max:30000, step:50}, {key:'max_discharge', type:'number', min:100, max:30000, step:50},
+    {key:'max_charge', type:'number', min:100, max:2500, step:50}, {key:'max_discharge', type:'number', min:100, max:2500, step:50},
     {key:'night_enabled', type:'bool'},
     {key:'switch', role:'switch', optional:true, help:'switchHelp'}, {key:'daily', role:'energy', optional:true}, {key:'remaining', role:'duration', optional:true},
   ],
@@ -89,16 +89,27 @@ const POWER_UNITS = {W:1, kW:1000};
 const STYLE = `
   :host{display:block;color:var(--primary-text-color)} main{max-width:860px;margin:auto;padding:16px 16px 96px}
   h1{margin:8px 0 16px} h2{margin:0 0 4px;font-size:1.2rem} h3{font-size:1rem;margin:12px 0 4px} p{color:var(--secondary-text-color);margin:4px 0 12px}
-  button{font:inherit;border:0;border-radius:8px;padding:8px 12px;background:transparent;color:var(--primary-color);cursor:pointer} button:disabled{opacity:.5;cursor:default}
+  button{font:inherit;border:0;border-radius:8px;padding:8px 0;margin-right:16px;background:transparent;color:var(--primary-color);cursor:pointer} button:disabled{opacity:.5;cursor:default}
+  .primary,.modes button{padding:8px 14px;margin-right:0}
   .primary,.modes button[aria-current=true]{background:var(--primary-color);color:var(--text-primary-color,#fff)} .modes{display:flex;gap:6px;flex-wrap:wrap} .modes button{border:1px solid var(--primary-color)}
   section{padding:16px;margin:0 0 16px;border:1px solid var(--divider-color);border-radius:12px;background:var(--card-background-color)}
   details{border-top:1px solid var(--divider-color)} details:first-of-type{border-top:0} summary{display:flex;align-items:center;gap:8px;padding:10px 0;cursor:pointer;list-style:none} summary::-webkit-details-marker{display:none}
-  summary::before{content:'›';display:inline-block;width:1em;transition:transform .15s} details[open]>summary::before{transform:rotate(90deg)} summary strong{flex:1;min-width:0;overflow-wrap:anywhere}
-  .kind{font-size:12px;color:var(--secondary-text-color)} .badge{font-size:12px;color:var(--error-color)} summary button{padding:4px 8px}
+  summary{flex-wrap:wrap}
+  summary::before{content:'';flex:0 0 auto;width:6px;height:6px;margin:0 6px 0 2px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .15s}
+  details[open]>summary::before{transform:rotate(45deg)} summary strong{flex:1;min-width:0;overflow-wrap:anywhere}
+  .kind{font-size:12px;color:var(--secondary-text-color)} summary button{padding:4px 8px;margin:0}
+  .badge{font-size:12px;color:var(--error-color)} summary .badge{order:10;flex-basis:100%;padding-left:22px} summary .badge:empty{display:none}
   .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px;margin:4px 0 12px} .field{display:grid;gap:4px;min-width:0;align-content:start} label{display:grid;gap:4px;min-width:0}
   label.check{display:flex;align-items:center;gap:8px} small{color:var(--secondary-text-color)} .live{color:var(--primary-color)}
-  input,select{box-sizing:border-box;max-width:100%;min-width:0;font:inherit;padding:8px;color:var(--primary-text-color);background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:6px}
-  input[type=checkbox],input[type=radio]{accent-color:var(--primary-color)} .radios{display:flex;gap:16px;flex-wrap:wrap} .radios label{display:flex;gap:6px;align-items:center}
+  input,select{box-sizing:border-box;max-width:100%;min-width:0;font:inherit;padding:0 10px;color:var(--primary-text-color);background-color:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:6px}
+  input:not([type=checkbox]):not([type=radio]),select{height:40px;margin:0}
+  /* Native dropdowns differ in height between browsers (notably Safari), so draw them like the text fields. */
+  select{appearance:none;-webkit-appearance:none;padding-right:32px;text-overflow:ellipsis;background-repeat:no-repeat;background-position:right 12px center;background-size:10px 6px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23999' stroke-width='1.5'/%3E%3C/svg%3E")}
+  input:focus,select:focus{outline:2px solid var(--primary-color);outline-offset:-1px}
+  input[type=checkbox],input[type=radio]{accent-color:var(--primary-color);margin:0;width:16px;height:16px}
+  .fields>label.check{align-self:start;margin-top:33px}
+  section>label.check,section>.radios{margin:12px 0} .radios{display:flex;gap:16px;flex-wrap:wrap} .radios label{display:flex;gap:6px;align-items:center}
   .actions{display:flex;gap:6px;flex-wrap:wrap} .notes{color:var(--warning-color);padding-left:18px} .log ul{margin:0;padding-left:18px;color:var(--secondary-text-color)}
   dl{display:grid;grid-template-columns:1fr auto;gap:6px 16px;margin:0} dd{margin:0;font-weight:600;text-align:right}
   footer{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:flex-end;gap:12px;padding:12px 16px;background:var(--card-background-color);border-top:1px solid var(--divider-color)}
@@ -131,6 +142,7 @@ class SonnenstromSettings extends HTMLElement {
     try {
       const result = await this._hass.callWS({type:'sonnenstrom/settings/get'});
       this.fixed = result.fixed;
+      for (const spec of SPECS.profiles) if (spec.key.startsWith('max_')) Object.assign(spec, {min: this.fixed.min_power, max: this.fixed.max_power});
       this.statusEntity = result.status_entity;
       this.modeEntity = result.mode_entity;
       this.reset(result.options);
@@ -643,7 +655,7 @@ class SonnenstromSettings extends HTMLElement {
     const list = this.el('dl', undefined, section);
     const f = this.fixed;
     for (const [key, value] of [
-      ['margin', `${f.margin} W`], ['min_power', `${f.min_power} W`], ['step', `${f.step} W`],
+      ['margin', `${f.margin} W`], ['min_power', `${f.min_power} W`], ['max_power', `${f.max_power} W`], ['step', `${f.step} W`],
       ['battery_delay', this.t.minutes(f.battery_delay / 60)], ['consumer_delay', this.t.minutes(f.consumer_delay / 60)],
       ['primary_age', this.t.seconds(f.primary_age)], ['backup_age', this.t.seconds(f.backup_age)], ['device_age', this.t.minutes(f.device_age / 60)],
     ]) {

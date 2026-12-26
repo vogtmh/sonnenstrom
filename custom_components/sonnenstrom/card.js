@@ -28,6 +28,16 @@ class SonnenstromCard extends HTMLElement {
 
   set hass(hass) { this._hass = hass; this.render(); }
 
+  // Admins get the device page; everyone else (or rows without a device) the entity's more-info dialog.
+  open(device, entity) {
+    if (device && this._hass?.user?.is_admin) {
+      window.history.pushState(null, '', `/config/devices/device/${encodeURIComponent(device)}`);
+      window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
+    } else if (entity) {
+      this.dispatchEvent(new CustomEvent('hass-more-info', { detail: { entityId: entity }, bubbles: true, composed: true }));
+    }
+  }
+
   render(force = false) {
     if (!this.config || !this._hass) return;
     const state = this._hass.states[this.config.entity];
@@ -58,15 +68,17 @@ class SonnenstromCard extends HTMLElement {
     const soc = valid(available) && capacity > 0 ? Math.round(100 * available / capacity) : null;
     const mode = data?.mode || 'off';
     const target = item => mode !== 'off' && valid(item.target) && item.target !== 0 ? `<small class="target">${mode === 'simulation' ? t.simulation : t.target}: ${item.target > 0 ? '+' : ''}${watts(item.target)}</small>` : '';
+    const link = item => item?.device_id || item?.entity
+      ? ` role="button" tabindex="0" data-device="${escapeHtml(item.device_id || '')}" data-entity="${escapeHtml(item.entity || '')}"` : '';
     const offline = item => item.offline ? `<small class="offline">${t.offline}</small>` : '';
     const lastKnown = flag => flag ? `<small>${language.split('-')[0] === 'de' ? 'Zuletzt bekannt' : 'Last known'}</small>` : '';
     const content = [
-      section('pv', pv && `<div class="line"><strong>${watts(pv.power)}</strong>${daily(pv.daily)}</div>${lastKnown(valid(pv.power) && pv.power_stale)}${progress(pv.power, pv.max, t.pv, 'solar', Math.min(100, 100 * pv.power / pv.max))}`),
+      section('pv', pv && `<div class="line"${link(pv)}><strong>${watts(pv.power)}</strong>${daily(pv.daily)}</div>${lastKnown(valid(pv.power) && pv.power_stale)}${progress(pv.power, pv.max, t.pv, 'solar', Math.min(100, 100 * pv.power / pv.max))}`),
       section('total', capacity > 0 && `<div class="line"><strong class="${valid(soc) ? level(soc) : ''}">${valid(soc) ? `${n(soc)} %` : '—'}</strong><small>${energy(available)} / ${energy(capacity)}</small></div>${lastKnown(valid(soc) && batteries.some(item => item.soc_stale))}${progress(soc, 100, t.total, level(soc))}`),
-      section('batteries', batteries.length && batteries.map(item => `<div class="row">
+      section('batteries', batteries.length && batteries.map(item => `<div class="row"${link(item)}>
         ${batteryIcon(item.soc, item.power >= 10)}<div class="device">${escapeHtml(item.name)}${valid(item.minutes) && item.minutes >= 0 ? `<small>${(item.power > 0 ? t.full : t.left)(n(item.minutes / 60, 1))}</small>` : ''}</div>
         <div class="reading"><strong>${valid(item.soc) ? `${n(item.soc)} %` : '—'}</strong><small>${watts(item.power)} · ${energy(item.available)}</small>${daily(item.daily)}${lastKnown(item.soc_stale || item.power_stale)}${offline(item)}${target(item)}</div></div>`).join('')),
-      section('consumers', consumers.length && consumers.map(item => `<div class="row">
+      section('consumers', consumers.length && consumers.map(item => `<div class="row"${link(item)}>
         <ha-icon icon="mdi:ev-station"></ha-icon>
         <div class="device">${escapeHtml(item.name)}${item.power_stale ? lastKnown(true) : `<small>${!valid(item.power) ? '—' : item.power >= 10 ? t.charging : t.waiting}</small>`}</div>
         <div class="reading"><strong>${watts(item.power)}</strong>${daily(item.daily)}${offline(item)}${target(item)}</div></div>`).join('')),
@@ -98,8 +110,17 @@ class SonnenstromCard extends HTMLElement {
       header h2 { margin:0; padding:0; }
       header .mode { font-size:12px; padding:2px 8px; border-radius:10px; background:var(--primary-color); color:var(--text-primary-color,#fff); }
       .offline { color:var(--warning-color,#b46614); } .target { color:var(--primary-color); }
+      [role=button] { cursor:pointer; border-radius:8px; margin-inline:-8px; padding-inline:8px; } [role=button]:hover { background:var(--secondary-background-color,rgba(127,127,127,.1)); }
+      [role=button]:focus-visible { outline:2px solid var(--primary-color); outline-offset:2px; }
       header a { margin-inline-start:auto; color:var(--secondary-text-color); padding:4px; }
     </style><ha-card>${settings || this.config.title || mode !== 'off' ? `<header>${this.config.title ? `<h2>${escapeHtml(this.config.title)}</h2>` : ''}${mode !== 'off' ? `<span class="mode">${t[mode]}</span>` : ''}${settings ? `<a href="/sonnenstrom-settings" aria-label="${language.startsWith('de') ? 'Sonnenstrom konfigurieren' : 'Configure Sonnenstrom'}"><ha-icon icon="mdi:cog-outline"></ha-icon></a>` : ''}</header>` : ''}${content || `<section>${t.unknown}</section>`}</ha-card>`;
+    for (const el of root.querySelectorAll('[role=button]')) {
+      const open = () => this.open(el.dataset.device, el.dataset.entity);
+      el.addEventListener('click', open);
+      el.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); }
+      });
+    }
     root.querySelector('header a')?.addEventListener('click', event => {
       event.currentTarget.href = `/sonnenstrom-settings?${new URLSearchParams({return: window.location.pathname + window.location.search + window.location.hash})}`;
     });

@@ -59,6 +59,7 @@ class SettingsPanelTests(unittest.TestCase):
             {'pv': [{'name': name, 'power': 'sensor.pv', 'kwp': 5} for name in ('A', 'B')]},
             {'profiles': [{key: value for key, value in BATTERY.items() if key != 'positive_charge'}]},
             {'profiles': [{**BATTERY, 'max_charge': 50}]},
+            {'profiles': [{**BATTERY, 'max_discharge': 2501}]},
             {'profiles': [BATTERY], 'chargers': [{'name': 'Plug', 'switch': 'switch.plug', 'power': 'sensor.battery', 'fixed_w': 2300}]},
             {'grid': {'backup': 'sensor.backup'}},
             {'grid': {'primary': 'sensor.grid', 'backup_in': 'sensor.backup'}},
@@ -306,6 +307,8 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
             await self.controller.set_mode('on')
             await self.controller.tick()
             self.assertEqual(self.controller.targets['number.profile'], 350)
+            device = er.async_get(self.hass).async_get('sensor.battery_voltage').device_id
+            self.assertEqual(self.controller.report['batteries'][1]['device_id'], device)
             self.hass.states.get('sensor.battery_voltage').last_reported -= timedelta(seconds=DEVICE_AGE + 1)
             await self.controller.tick()
         self.assertEqual(self.controller.targets['number.profile'], 0)
@@ -386,3 +389,11 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
             self.report('grid', 2000)
             await self.controller.tick()
         self.assertEqual(self.controller.targets['number.profile'], -800)
+
+    async def test_battery_power_never_exceeds_hard_limit(self):
+        self.options['profiles'][0].update(max_charge=4000, max_discharge=4000)
+        self.report('grid', -5000)
+        await self.controller.tick()
+        self.assertEqual(self.controller.targets['number.profile'], 2500)
+        with self.assertRaisesRegex(HomeAssistantError, 'outside configured limits'):
+            await self.controller.command('number.profile', 2600)

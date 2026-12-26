@@ -26,9 +26,11 @@ MARGIN = 100
 MIN_POWER = 100
 STEP = 50
 DEFAULT_MAX = 800
+# Hard limit for any battery, regardless of configuration.
+MAX_BATTERY_POWER = 2500
 BATTERY_DELAY = 60
 CONSUMER_DELAY = 300
-FIXED = {"margin": MARGIN, "min_power": MIN_POWER, "step": STEP, "battery_delay": BATTERY_DELAY,
+FIXED = {"margin": MARGIN, "min_power": MIN_POWER, "max_power": MAX_BATTERY_POWER, "step": STEP, "battery_delay": BATTERY_DELAY,
          "consumer_delay": CONSUMER_DELAY, "primary_age": PRIMARY_AGE, "backup_age": BACKUP_AGE,
          "device_age": DEVICE_AGE}
 INVALID = ("unavailable", "unknown")
@@ -120,6 +122,17 @@ class Controller:
 
     def alive(self, item):
         return self.seen_within(self.last_seen([item.get(field) for field in SENSOR_FIELDS]), DEVICE_AGE)
+
+    @staticmethod
+    def limit(item, key):
+        return int(min(item[key], MAX_BATTERY_POWER))
+
+    def device_id(self, item):
+        registry = er.async_get(self.hass)
+        for field in (*SENSOR_FIELDS, "setpoint", "switch"):
+            if item.get(field) and (entry := registry.async_get(item[field])) and entry.device_id:
+                return entry.device_id
+        return None
 
     def controllable(self, item):
         return all((state := self.hass.states.get(entity)) is not None and state.state not in INVALID
@@ -234,6 +247,7 @@ class Controller:
             if varta_power is None and self.last_varta_power is not None:
                 battery["power"] = self.last_varta_power
                 battery["power_stale"] = True
+            battery.update(device_id=self.device_id(self.varta), entity=self.varta.get("soc"))
             batteries.append(battery)
         night, sun_missing = self.night(dt_util.now())
         for key, item in self.assets.items():
@@ -249,7 +263,7 @@ class Controller:
                 battery["daily"] = self.daily(item)
                 batteries.append(battery)
                 profile_display[key] = battery["soc"]
-                minimum, maximum, step = MIN_POWER, int(item["max_charge"]), STEP
+                minimum, maximum, step = MIN_POWER, self.limit(item, "max_charge"), STEP
                 threshold, delay = MIN_POWER, BATTERY_DELAY
             else:
                 switch = self.hass.states.get(item["switch"])
@@ -286,7 +300,7 @@ class Controller:
             if varta_soc is not None and varta_soc <= policy["varta_limit"] and varta_power >= -10 and not charger_running:
                 eligible = {key for key in keys if key not in skipped and states[key] > self.assets[key]["minimum_soc"]}
                 for key, target in night_targets(keys, eligible, night, int(demand)).items():
-                    targets[key] = -stepped(-target, MIN_POWER, int(self.assets[key]["max_discharge"]), STEP)
+                    targets[key] = -stepped(-target, MIN_POWER, self.limit(self.assets[key], "max_discharge"), STEP)
             else:
                 status = "night_wait"
         else:
@@ -299,11 +313,13 @@ class Controller:
         self.targets = {key: targets.get(key, 0) for key in self.assets}
         self.measured = powers
         for battery, key in zip(batteries[bool(self.varta):], [k for k, i in self.assets.items() if "setpoint" in i], strict=True):
-            battery.update(target=self.targets[key], offline=key in skipped)
+            battery.update(target=self.targets[key], offline=key in skipped,
+                           device_id=self.device_id(self.assets[key]), entity=self.assets[key].get("soc"))
         consumers = [{"name": item["name"], "power": fixed_display.get(key, powers[key]),
                       "power_stale": key in fixed_display, "target": self.targets[key],
                       "daily": self.daily(item), "soc": profile_display.get(key),
-                      "battery": "setpoint" in item, "offline": key in skipped} for key, item in self.assets.items()]
+                      "battery": "setpoint" in item, "offline": key in skipped,
+                      "device_id": self.device_id(item), "entity": item.get("power")} for key, item in self.assets.items()]
         pv_items = self.options.get("pv", [])
         pv = None
         if pv_items:
@@ -312,6 +328,8 @@ class Controller:
             pv = {"power": None if any(value is None or value < 0 for value in generation) else sum(generation),
                   "power_stale": not all(self.alive(item) for item in pv_items),
                   "daily": None if None in daily else sum(daily), "max": sum(item["kwp"] * 1000 for item in pv_items)}
+            if len(pv_items) == 1:
+                pv.update(device_id=self.device_id(pv_items[0]), entity=pv_items[0]["power"])
         self.report = {"status": status, "mode": self.mode, "source": self.source, "budget": budget,
                        "active": self.active, "missing": missing,
                        "skipped": [{"name": self.assets[key]["name"], "reason": reason} for key, reason in skipped.items()],
@@ -333,7 +351,7 @@ class Controller:
 
         async with asyncio.timeout(5):
             if number:
-                if not -item["max_discharge"] <= watts <= item["max_charge"]:
+                if not -self.limit(item, "max_discharge") <= watts <= self.limit(item, "max_charge"):
                     raise HomeAssistantError(f"Setpoint outside configured limits: {key}")
                 raw = watts if item["positive_charge"] else -watts
                 if switch and not watts:

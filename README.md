@@ -25,12 +25,12 @@ Alles wird auf einer Seite eingerichtet und erst mit **Speichern** übernommen. 
 - **Netzmessung (Pflicht):** Hauptzähler und optional ein Ersatzzähler, je ein Sensor mit Vorzeichen oder getrennte Sensoren für Bezug und Einspeisung.
 - **Hausspeicher (Pflicht, nur lesen):** z. B. die Varta. Ladestand, Akkuleistung, Kapazität und Mindest-Ladestand. Sonnenstrom steuert ihn nicht, zieht aber seine Entladung vom PV-Überschuss ab. Optional: Restzeit und der Zeitstempel des letzten erfolgreichen Abrufs (siehe unten).
 - **Gesteuerte Geräte:** Speicher und Verbraucher in einer gemeinsamen Liste; die Reihenfolge ist die Ladepriorität und wird mit ↑/↓ geändert.
-  - **Speicher:** Ladestand, Akkuleistung, der Sollwert, den Sonnenstrom schreibt (beim Marstek z. B. die Leistung von Schedule 1; 0 W = Stopp), die Bedeutung eines positiven Sollwerts, Kapazität (0–100 %) und Mindest-Ladestand sowie maximale Lade- und Entladeleistung (Standard je 800 W). Optional ein zusätzlicher Schalter (zuerst Sollwert schreiben, dann einschalten; zum Stoppen ausschalten), Energie heute und Restzeit.
+  - **Speicher:** Ladestand, Akkuleistung, der Sollwert, den Sonnenstrom schreibt (beim Marstek z. B. die Leistung von Schedule 1; 0 W = Stopp), die Bedeutung eines positiven Sollwerts, Kapazität (0–100 %) und Mindest-Ladestand sowie maximale Lade- und Entladeleistung (Standard je 800 W, höchstens 2.500 W). Optional ein zusätzlicher Schalter (zuerst Sollwert schreiben, dann einschalten; zum Stoppen ausschalten), Energie heute und Restzeit.
   - **Verbraucher:** Schalter, gemessene Leistung und die Leistung im Betrieb (z. B. 2.300 W für den Ladeziegel). Er startet, wenn der Überschuss nach Abzug der Reserve diese Leistung 5 Minuten lang erreicht.
 - **PV-Anlagen (optional, nur Anzeige):** Erzeugung, installierte kWp und optional der Tagesertrag. Das Balkenmaximum auf der Karte ist die Summe der kWp mal 1.000.
 - **Nachtstrom:** Sonnenuntergang bis Sonnenaufgang oder feste Uhrzeiten. Sobald der Hausspeicher höchstens den eingestellten Ladestand hat, deckt ein Speicher mit Freigabe den verbleibenden Hausbedarf bis zu seiner maximalen Entladeleistung und bis zu seinem Mindest-Ladestand. Es entlädt immer nur ein Speicher; die Reihenfolge rotiert jede Nacht.
 
-**Feste Werte** (auf der Seite angezeigt, nicht änderbar): PV-Leistungsreserve 100 W; minimale Lade- und Entladeleistung 100 W (darunter bleibt der Speicher aus); Speicherleistung in 50-W-Schritten; Startverzögerung 1 Minute für Speicher und 5 Minuten für Verbraucher.
+**Feste Werte** (auf der Seite angezeigt, nicht änderbar): PV-Leistungsreserve 100 W; minimale Lade- und Entladeleistung 100 W (darunter bleibt der Speicher aus); höchstens 2.500 W Lade- und Entladeleistung pro Speicher, unabhängig von der Konfiguration; Speicherleistung in 50-W-Schritten; Startverzögerung 1 Minute für Speicher und 5 Minuten für Verbraucher.
 
 Leistungssensoren müssen aktuelle Wirkwerte in W oder kW liefern. Energie heute kann optional über einen bereits auf den Tag begrenzten kWh-/Wh-Sensor zugeordnet werden. Fehlende Messwerte werden nicht als null interpretiert.
 
@@ -71,7 +71,7 @@ show_batteries: true
 show_consumers: true
 ```
 
-Die Abschnitte lassen sich pro Karte unabhängig abschalten. `title` ist optional. Deutsch und Englisch folgen der HA-Oberflächensprache. Bei gesteuerten Speichern entsprechen der konfigurierte Mindest-Ladestand und 100 % den Endpunkten der angezeigten Skala. Restzeiten sind Schätzungen bei gleichbleibender Leistung; fehlt ein konfigurierter Restzeitmesswert, wird aus Leistung und verbleibender Energie geschätzt.
+Ein Klick auf eine PV-Anlage (bei genau einer Anlage), einen Speicher oder einen Verbraucher öffnet für Administratoren die Geräteseite in Home Assistant, sonst den Detaildialog der Entität. Die Abschnitte lassen sich pro Karte unabhängig abschalten. `title` ist optional. Deutsch und Englisch folgen der HA-Oberflächensprache. Bei gesteuerten Speichern entsprechen der konfigurierte Mindest-Ladestand und 100 % den Endpunkten der angezeigten Skala. Restzeiten sind Schätzungen bei gleichbleibender Leistung; fehlt ein konfigurierter Restzeitmesswert, wird aus Leistung und verbleibender Energie geschätzt.
 
 Die HTML-Dateien im Repository bleiben eigenständige Mockups und sind für die Installation nicht nötig.
 

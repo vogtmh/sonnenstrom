@@ -10,7 +10,7 @@ from homeassistant.core import callback, valid_entity_id
 from homeassistant.helpers import entity_registry as er
 
 from .config_flow import DOMAIN
-from .controller import DEFAULT_MAX, FIXED, MIN_POWER
+from .controller import DEFAULT_MAX, FIXED, MAX_BATTERY_POWER, MIN_POWER
 
 PANEL_PATH = "sonnenstrom-settings"
 PANEL_URL = "/sonnenstrom/settings.js"
@@ -66,8 +66,8 @@ PROFILE = vol.Schema({
     vol.Required("setpoint"): entity("number", "input_number"),
     vol.Required("positive_charge"): bool,
     vol.Optional("switch"): entity("switch"),
-    vol.Optional("max_charge", default=DEFAULT_MAX): number(MIN_POWER, 30000),
-    vol.Optional("max_discharge", default=DEFAULT_MAX): number(MIN_POWER, 30000),
+    vol.Optional("max_charge", default=DEFAULT_MAX): number(MIN_POWER, MAX_BATTERY_POWER),
+    vol.Optional("max_discharge", default=DEFAULT_MAX): number(MIN_POWER, MAX_BATTERY_POWER),
     vol.Optional("night_enabled", default=True): bool,
     vol.Optional("daily"): sensor,
     vol.Optional("priority", default=1): vol.All(int, vol.Range(min=1)),
