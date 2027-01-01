@@ -397,3 +397,23 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.controller.targets['number.profile'], 2500)
         with self.assertRaisesRegex(HomeAssistantError, 'outside configured limits'):
             await self.controller.command('number.profile', 2600)
+
+    async def test_battery_setpoint_changes_at_most_once_per_control_interval(self):
+        self.options['profiles'][0]['control_interval'] = 60
+        clock = [1000.0]
+        with patch('custom_components.sonnenstrom.controller.monotonic', lambda: clock[0]):
+            await self.controller.set_mode('on')
+            await self.controller.tick()
+            # Budget = export + current battery charge - 100 W margin; the battery charges at the negated setpoint.
+            for seconds, grid, expected in [(10, -550, [0, -350]), (61, -550, [0, -350, -500]),
+                                            (70, 200, [0, -350, -500]), (122, 200, [0, -350, -500, -200])]:
+                clock[0] = 1000 + seconds
+                self.report('grid', grid)
+                self.report('battery', -self.calls[-1][1]['value'])
+                await self.controller.tick()
+                self.assertEqual([data['value'] for _, data in self.calls], expected, seconds)
+            clock[0] = 1125
+            self.report('grid', 'unavailable')
+            self.report('backup', 'unavailable')
+            await self.controller.tick()
+        self.assertEqual(self.calls[-1][1]['value'], 0)

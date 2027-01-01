@@ -26,6 +26,7 @@ MARGIN = 100
 MIN_POWER = 100
 STEP = 50
 DEFAULT_MAX = 800
+DEFAULT_INTERVAL = 60
 # Hard limit for any battery, regardless of configuration.
 MAX_BATTERY_POWER = 2500
 BATTERY_DELAY = 60
@@ -57,6 +58,7 @@ class Controller:
         self.lock = asyncio.Lock()
         self.mode = "off"
         self.issued = {}
+        self.sent_at = {}
         self.pending_stop = set()
         self.unavailable = set()
         self.since = {}
@@ -65,7 +67,7 @@ class Controller:
         self.source = None
         self.primary_reports = 0
         self.last_primary_report = None
-        self.sim_issued, self.sim_energy = {}, {}
+        self.sim_issued, self.sim_energy, self.sim_sent_at = {}, {}, {}
         self.sim_log = deque(maxlen=20)
         self.sim_time = monotonic()
         self.report = {"status": "starting", "mode": self.mode}
@@ -133,6 +135,13 @@ class Controller:
             if item.get(field) and (entry := registry.async_get(item[field])) and entry.device_id:
                 return entry.device_id
         return None
+
+    def held(self, key, current, desired, sent_at):
+        """A battery keeps its setpoint for its control interval; stopping or reversing is never delayed."""
+        item = self.assets[key]
+        if "setpoint" not in item or not desired or current * desired < 0:
+            return False
+        return monotonic() - sent_at.get(key, float("-inf")) < item.get("control_interval", DEFAULT_INTERVAL)
 
     def controllable(self, item):
         return all((state := self.hass.states.get(entity)) is not None and state.state not in INVALID
@@ -387,6 +396,8 @@ class Controller:
             self.pending_stop.add(key)
             return "failed"
         self.issued[key] = watts
+        if watts:
+            self.sent_at[key] = monotonic()
         self.unavailable.discard(key)
         if not watts:
             self.pending_stop.discard(key)
@@ -424,6 +435,7 @@ class Controller:
             self.targets.clear()
             self.since.clear()
             self.sim_issued.clear()
+            self.sim_sent_at.clear()
             self.sim_energy.clear()
             self.sim_log.clear()
             self.sim_time = monotonic()
@@ -442,20 +454,26 @@ class Controller:
 
     async def regulate(self, powers):
         # Reduce first. Do not transfer the released capacity until it is visible in telemetry.
-        reduced = failed = False
+        reduced = failed = waiting = False
         for key, desired in self.targets.items():
             current = self.issued.get(key, 0)
             if key in self.pending_stop or current * desired < 0 or abs(desired) < abs(current):
-                result = await self.send(key, 0 if key in self.pending_stop or current * desired < 0 else desired)
+                value = 0 if key in self.pending_stop or current * desired < 0 else desired
+                if self.held(key, current, value, self.sent_at):
+                    # Until this reduction is sent, the released power must not go to other devices.
+                    waiting = True
+                    continue
+                result = await self.send(key, value)
                 reduced |= result == "ok"
                 failed |= result == "failed"
-        if not reduced and not failed and not self.pending_stop - self.unavailable and all(
+        if not reduced and not failed and not waiting and not self.pending_stop - self.unavailable and all(
             (watts is None and not self.issued.get(key)) or (watts is not None and (
                 abs(watts) < 20 or (watts * self.issued.get(key, 0) > 0 and abs(watts) <= abs(self.issued[key]) + 50)))
             for key, watts in powers.items() if key not in self.unavailable
         ):
             for key, desired in self.targets.items():
-                if desired != self.issued.get(key, 0) and key not in self.unavailable:
+                current = self.issued.get(key, 0)
+                if desired != current and key not in self.unavailable and not self.held(key, current, desired, self.sent_at):
                     result = await self.send(key, desired)
                     if result != "ok":
                         failed |= result == "failed"
@@ -469,7 +487,10 @@ class Controller:
     def simulate(self):
         now = dt_util.now().isoformat(timespec="seconds")
         for key, desired in self.targets.items():
-            if desired != self.sim_issued.get(key, 0):
+            current = self.sim_issued.get(key, 0)
+            if desired != current and not self.held(key, current, desired, self.sim_sent_at):
+                if desired:
+                    self.sim_sent_at[key] = monotonic()
                 name = self.assets[key]["name"]
                 _LOGGER.info("Simulation: would set %s to %s W", name, desired)
                 self.sim_log.appendleft({"time": now, "device": name, "watts": desired})

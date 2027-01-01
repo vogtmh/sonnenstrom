@@ -24,6 +24,7 @@ const words = {
     name:'Name', soc:'Ladestand', power:'Leistung', power_positive_in:'Positiver Wert bedeutet Laden', setpoint:'Sollwert, den Sonnenstrom schreibt',
     setpointHelp:'Z. B. die Leistung von Schedule 1 beim Marstek. 0 W bedeutet Stopp.', positive_charge:'Ein positiver Sollwert bedeutet', charge:'Laden', discharge:'Entladen',
     switch:'Schalter', switchHelp:'Nur nötig, wenn der Speicher zusätzlich ein- und ausgeschaltet werden muss.', capacity:'Kapazität (kWh)', minimum_soc:'Mindest-Ladestand (%)',
+    control_interval:'Regelintervall (s)', intervalHelp:'So oft ändert Sonnenstrom die Leistung höchstens. Stoppen geschieht sofort.',
     max_charge:'Max. Ladeleistung (W)', max_discharge:'Max. Entladeleistung (W)', night_enabled:'Darf nachts entladen', daily:'Energie heute', remaining:'Restzeit',
     last_fetch:'Zeitpunkt des letzten erfolgreichen Abrufs', lastFetchHelp:'Nur für Werte aus einer heruntergeladenen Datei: dann zählt dieser Zeitstempel statt der Sensoren.',
     fixed_w:'Leistung im Betrieb (W)', kwp:'Installierte Leistung (kWp)',
@@ -55,6 +56,7 @@ const words = {
     name:'Name', soc:'State of charge', power:'Power', power_positive_in:'Positive value means charging', setpoint:'Setpoint written by Sonnenstrom',
     setpointHelp:'E.g. the Schedule 1 power of a Marstek. 0 W means stop.', positive_charge:'A positive setpoint means', charge:'Charging', discharge:'Discharging',
     switch:'Switch', switchHelp:'Only needed if the battery must additionally be switched on and off.', capacity:'Capacity (kWh)', minimum_soc:'Minimum state of charge (%)',
+    control_interval:'Control interval (s)', intervalHelp:'Sonnenstrom changes the power at most this often. Stopping is immediate.',
     max_charge:'Max. charge power (W)', max_discharge:'Max. discharge power (W)', night_enabled:'May discharge at night', daily:'Energy today', remaining:'Remaining time',
     last_fetch:'Time of last successful fetch', lastFetchHelp:'Only for values from a downloaded file: this timestamp is then used instead of the sensors.',
     fixed_w:'Power when running (W)', kwp:'Installed capacity (kWp)',
@@ -77,7 +79,7 @@ const SPECS = {
   profiles: [
     ...battery.slice(0, 2), {key:'setpoint', role:'setpoint', help:'setpointHelp'}, {key:'positive_charge', type:'direction'}, ...battery.slice(2),
     {key:'max_charge', type:'number', min:100, max:2500, step:50}, {key:'max_discharge', type:'number', min:100, max:2500, step:50},
-    {key:'night_enabled', type:'bool'},
+    {key:'control_interval', type:'number', min:10, max:300, step:5, help:'intervalHelp'}, {key:'night_enabled', type:'bool'},
     {key:'switch', role:'switch', optional:true, help:'switchHelp'}, {key:'daily', role:'energy', optional:true}, {key:'remaining', role:'duration', optional:true},
   ],
   chargers: [{key:'switch', role:'switch'}, {key:'power', role:'power'}, {key:'fixed_w', type:'number', min:100, max:100000, step:10}, {key:'daily', role:'energy', optional:true}],
@@ -158,6 +160,7 @@ class SonnenstromSettings extends HTMLElement {
     this.original = options;
     const draft = structuredClone(options);
     for (const key of ['pv', 'profiles', 'chargers']) draft[key] ||= [];
+    for (const item of draft.profiles) item.control_interval ??= this.fixed.default_interval;
     draft.grid ||= {};
     draft.night = {enabled:true, solar:true, start:'18:00:00', end:'06:00:00', varta_limit:5, ...draft.night};
     this.draft = draft;
@@ -622,7 +625,7 @@ class SonnenstromSettings extends HTMLElement {
     }));
     const actions = this.el('div', undefined, section, 'actions');
     this.button(actions, `+ ${this.t.addBattery}`, () => this.add('profiles', {
-      name:'', power_positive_in:true, max_charge:this.fixed.default_max, max_discharge:this.fixed.default_max, night_enabled:true,
+      name:'', power_positive_in:true, max_charge:this.fixed.default_max, max_discharge:this.fixed.default_max, control_interval:this.fixed.default_interval, night_enabled:true,
     }));
     this.button(actions, `+ ${this.t.addConsumer}`, () => this.add('chargers', {name:''}));
   }
